@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Johan Capital — Membresía</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root{
+    --bg: #0a0b0d; --panel: #121417; --panel-2: #17191d; --line: #26292f;
+    --text: #e8e6e1; --text-dim: #8b8f98; --gold: #b8862e; --gold-soft: #d9ab5c;
+    --danger: #8b3a3a; --mono: 'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--text); font-family:'IBM Plex Sans', sans-serif;}
+  button{font-family:inherit; cursor:pointer;}
+  input{font-family:inherit;}
+  ::placeholder{color:#54585f;}
+  @keyframes ping{75%,100%{transform:scale(2); opacity:0;}}
+  .ping{animation:ping 1.4s cubic-bezier(0,0,0.2,1) infinite;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState } = React;
+
+const SUPABASE_URL = "https://ttltadilxjmpoqlnwlat.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0bHRhZGlseGptcG9xbG53bGF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MjQ0NzIsImV4cCI6MjEwMDQwMDQ3Mn0.GxY896iJmWr65L24scDvIfqg79KswmhTYQ3Qqi_Dq6c";
+
+const MODULES = [
+  { id: 1, title: "Fundamentos del mercado", duration: "14:20", status: "done",
+    thesis: "Todo movimiento de precio nace de un desequilibrio entre oferta y demanda de liquidez, no de una 'noticia'.",
+    points: ["Diferencia entre narrativa de mercado y fundamentales reales.", "Por qué el precio se mueve antes de que la noticia sea pública."] },
+  { id: 2, title: "Jerarquía HYG / MOVE / 2Y", duration: "21:05", status: "done",
+    thesis: "El crédito (HYG) lidera el ciclo. La volatilidad (MOVE) confirma. Las tasas (2Y) ejecutan. El equity reacciona al final.",
+    points: ["Cómo leer HYG como termómetro de apetito de riesgo.", "Por qué el equity es el último en enterarse."] },
+  { id: 3, title: "Lectura de régimen macro", duration: "18:30", status: "current",
+    thesis: "Operar sobre señales divergentes antes de que exista consenso es la ventaja real, no la velocidad de ejecución.",
+    points: ["Clasificación de régimen: expansión, contracción, transición.", "Uso de H.8, SLOOS y KRE/XLF como confirmación estructural."] },
+  { id: 4, title: "Ejecución y gestión de riesgo", duration: "16:45", status: "locked", thesis: "", points: [] },
+  { id: 5, title: "Heikin Ashi y confirmación de entrada", duration: "12:50", status: "locked", thesis: "", points: [] },
+];
+
+function StatusDot(){
+  return (
+    <span style={{position:"relative", display:"inline-flex", height:10, width:10}}>
+      <span className="ping" style={{position:"absolute", display:"inline-flex", height:"100%", width:"100%", borderRadius:"9999px", background:"#60a5fa", opacity:0.75}}></span>
+      <span style={{position:"relative", display:"inline-flex", borderRadius:"9999px", height:10, width:10, background:"#3b82f6"}}></span>
+    </span>
+  );
+}
+
+function App(){
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [activeId, setActiveId] = useState(3);
+  const [playing, setPlaying] = useState(false);
+
+  const active = MODULES.find(m => m.id === activeId);
+  const completedCount = MODULES.filter(m => m.status === "done").length;
+
+  async function handleLogin(e){
+    if (e && e.preventDefault) e.preventDefault();
+    if (!email.trim() || !password.trim()){
+      setError("Ingresa correo y contraseña para continuar.");
+      return;
+    }
+    setError(""); setLoading(true);
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY },
+        body: JSON.stringify({ email: email.trim(), password })
+      });
+      const data = await res.json();
+      if (!res.ok){
+        setError(data.error_description || data.msg || "Correo o contraseña incorrectos, o esta cuenta no es miembro todavía.");
+        setLoading(false);
+        return;
+      }
+      setLoggedIn(true);
+    } catch(err){
+      setError("No se pudo conectar. Revisa tu internet e intenta de nuevo.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function selectModule(mod){
+    if (mod.status === "locked") return;
+    setActiveId(mod.id);
+    setPlaying(false);
+  }
+
+  if (!loggedIn){
+    return (
+      <div style={{minHeight:"100vh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"16px"}}>
+        <div style={{width:"100%", maxWidth:384, border:"1px solid var(--line)", background:"var(--panel)", position:"relative"}}>
+          <div style={{position:"absolute", top:-10, right:-10}}><StatusDot/></div>
+          <div style={{borderBottom:"1px solid var(--line)", background:"var(--panel-2)", padding:"8px 20px", display:"flex", justifyContent:"space-between", fontFamily:"var(--mono)", fontSize:10, letterSpacing:"0.05em", color:"var(--text-dim)"}}>
+            <span>ACCESO PRIVADO</span>
+            <span style={{display:"flex", alignItems:"center", gap:4, color:"var(--gold-soft)"}}>
+              <span style={{width:6, height:6, borderRadius:"50%", background:"var(--gold-soft)"}}></span>
+              MEMBRESÍA
+            </span>
+          </div>
+          <div style={{padding:"32px 28px"}}>
+            <div style={{marginBottom:32}}>
+              <div style={{fontFamily:"'Space Grotesk', sans-serif", fontWeight:700, fontSize:20}}>
+                JOHAN <span style={{fontWeight:400, color:"var(--gold-soft)"}}>CAPITAL</span>
+              </div>
+              <div style={{fontFamily:"var(--mono)", fontSize:11, color:"var(--text-dim)", marginTop:4}}>Entra con tu cuenta de miembro</div>
+            </div>
+            <div style={{display:"flex", flexDirection:"column", gap:16}}>
+              <div>
+                <label style={{display:"block", fontFamily:"var(--mono)", fontSize:10, letterSpacing:"0.05em", color:"var(--text-dim)", marginBottom:6}}>CORREO</label>
+                <input type="email" autoCapitalize="none" autoCorrect="off" value={email} onChange={e=>setEmail(e.target.value)}
+                  placeholder="tu@correo.com"
+                  style={{width:"100%", background:"var(--bg)", border:"1px solid var(--line)", padding:"12px", fontSize:16, color:"var(--text)"}} />
+              </div>
+              <div>
+                <label style={{display:"block", fontFamily:"var(--mono)", fontSize:10, letterSpacing:"0.05em", color:"var(--text-dim)", marginBottom:6}}>CONTRASEÑA</label>
+                <input type="password" value={password} onChange={e=>setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  style={{width:"100%", background:"var(--bg)", border:"1px solid var(--line)", padding:"12px", fontSize:16, color:"var(--text)"}} />
+              </div>
+              {error && (
+                <div style={{fontFamily:"var(--mono)", fontSize:11, color:"#c17b7b", borderLeft:"2px solid var(--danger)", paddingLeft:8, paddingTop:4, paddingBottom:4}}>
+                  {error}
+                </div>
+              )}
+              <button type="button" onClick={handleLogin} disabled={loading}
+                style={{width:"100%", background:"var(--gold)", opacity: loading?0.6:1, color:"var(--bg)", fontSize:14, fontWeight:600, padding:"14px", border:"none", display:"flex", alignItems:"center", justifyContent:"center", gap:8}}>
+                🔒 {loading ? "Verificando…" : "Entrar al curso"}
+              </button>
+            </div>
+            <div style={{marginTop:24, textAlign:"center", fontFamily:"var(--mono)", fontSize:10, color:"#54585f"}}>
+              Acceso solo para miembros invitados
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{minHeight:"100vh"}}>
+      <div style={{maxWidth:1024, margin:"0 auto", borderLeft:"1px solid var(--line)", borderRight:"1px solid var(--line)", minHeight:"100vh", position:"relative"}}>
+        <div style={{position:"absolute", top:12, right:12, zIndex:10}}><StatusDot/></div>
+        <div style={{borderBottom:"1px solid var(--line)", background:"var(--panel-2)", padding:"8px 20px", display:"flex", justifyContent:"space-between", fontFamily:"var(--mono)", fontSize:10, letterSpacing:"0.05em", color:"var(--text-dim)"}}>
+          <span>MIEMBRO VERIFICADO — ACCESO PRIVADO</span>
+          <span style={{display:"flex", alignItems:"center", gap:6, color:"var(--gold-soft)"}}>
+            <span style={{width:6, height:6, borderRadius:"50%", background:"var(--gold-soft)"}}></span>
+            SESIÓN ACTIVA
+          </span>
+        </div>
+        <header style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", padding:"20px 28px", borderBottom:"1px solid var(--line)"}}>
+          <div style={{fontFamily:"'Space Grotesk', sans-serif", fontWeight:700, fontSize:20}}>
+            JOHAN <span style={{fontWeight:400, color:"var(--gold-soft)"}}>CAPITAL</span>
+          </div>
+          <div style={{display:"flex", alignItems:"center", gap:16}}>
+            <div style={{textAlign:"right", fontFamily:"var(--mono)", fontSize:11, color:"var(--text-dim)"}}>
+              <div>Bienvenido, <span style={{color:"var(--text)"}}>{email.split("@")[0]}</span></div>
+              <div>Progreso: {completedCount}/{MODULES.length} módulos</div>
+            </div>
+            <button type="button" onClick={()=>setLoggedIn(false)} style={{background:"none", border:"none", color:"var(--text-dim)"}}>Salir</button>
+          </div>
+        </header>
+        <div style={{display:"flex", flexDirection:"column"}} className="layout">
+          <div style={{display:"flex", flexWrap:"wrap"}}>
+            <aside style={{width:256, borderRight:"1px solid var(--line)", padding:"20px"}}>
+              <div style={{fontFamily:"var(--mono)", fontSize:10, letterSpacing:"0.05em", color:"var(--text-dim)", marginBottom:12}}>CONTENIDO DEL CURSO</div>
+              <div style={{display:"flex", flexDirection:"column", gap:4}}>
+                {MODULES.map(m=>{
+                  const isActive = m.id===activeId;
+                  const locked = m.status==="locked";
+                  return (
+                    <button key={m.id} type="button" onClick={()=>selectModule(m)} disabled={locked}
+                      style={{textAlign:"left", padding:"10px 12px", display:"flex", alignItems:"center", gap:10, fontSize:12.5,
+                        border: isActive? "1px solid var(--gold)" : "1px solid transparent",
+                        background: isActive? "var(--panel-2)" : "transparent",
+                        opacity: locked?0.4:1, color:"var(--text)"}}>
+                      <span style={{fontFamily:"var(--mono)", fontSize:10, color:"#54585f"}}>{String(m.id).padStart(2,"0")}</span>
+                      <span>{m.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+            <main style={{flex:1, padding:"24px 28px", minWidth:280}}>
+              <div style={{fontFamily:"var(--mono)", fontSize:11, color:"var(--text-dim)", marginBottom:4}}>MÓDULO {String(active.id).padStart(2,"0")}</div>
+              <h1 style={{fontFamily:"'Space Grotesk', sans-serif", fontSize:26, fontWeight:600, margin:"0 0 4px"}}>{active.title}</h1>
+              <div style={{fontSize:13, color:"var(--text-dim)", marginBottom:24}}>Duración: {active.duration}</div>
+              <div style={{display:"grid", gridTemplateColumns:"1.5fr 1fr", gap:18}} className="content-grid">
+                <div>
+                  <button type="button" onClick={()=>setPlaying(p=>!p)} style={{width:"100%", aspectRatio:"16/9", background:"#000", border:"1px solid var(--line)", display:"flex", alignItems:"center", justifyContent:"center", position:"relative"}}>
+                    <div style={{width:52, height:52, borderRadius:"50%", border:"1.5px solid var(--gold-soft)", display:"flex", alignItems:"center", justifyContent:"center"}}>
+                      {playing ? "❚❚" : "▶"}
+                    </div>
+                    <div style={{position:"absolute", bottom:10, left:12, fontFamily:"var(--mono)", fontSize:10, color:"var(--text-dim)"}}>
+                      {playing ? "reproduciendo…" : "00:00"} / {active.duration}
+                    </div>
+                  </button>
+                  <div style={{marginTop:10, fontFamily:"var(--mono)", fontSize:10.5, color:"var(--text-dim)", borderLeft:"2px solid var(--gold)", paddingLeft:10}}>
+                    Si el video no carga aquí, se abre directo en YouTube (respaldo automático)
+                  </div>
+                </div>
+                <div style={{background:"var(--panel-2)", border:"1px solid var(--line)", padding:18}}>
+                  <h3 style={{fontFamily:"var(--mono)", fontSize:11, letterSpacing:"0.06em", color:"var(--gold-soft)", textTransform:"uppercase", marginBottom:12}}>Informe del módulo</h3>
+                  {active.thesis ? (
+                    <>
+                      <p style={{fontSize:12.5, lineHeight:1.65, color:"var(--text-dim)"}}>
+                        <span style={{color:"var(--text)", fontWeight:500}}>Tesis central — </span>{active.thesis}
+                      </p>
+                      <ul style={{paddingLeft:16, margin:0}}>
+                        {active.points.map((pt,i)=>(<li key={i} style={{fontSize:12.5, lineHeight:1.65, color:"var(--text-dim)", marginBottom:6}}>{pt}</li>))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p style={{fontSize:12.5, color:"#54585f"}}>Este módulo se desbloquea al completar el anterior.</p>
+                  )}
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
